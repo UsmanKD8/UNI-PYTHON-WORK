@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Customer Dashboard - POS</title>
+
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+
+<h1>⚜️ Order Dashboard</h1>
+
+<div class="header-right">
+
+<button class="theme-toggle" onclick="toggleTheme()">🌙</button>
+
+<span class="user-info">
+<strong>{{ user_name }}</strong> | {{ current_day }}
+</span>
+
+<a href="/logout" class="logout-btn">🚪 Logout</a>
+
+</div>
+
+</header>
+
+
+
+<div class="main-grid">
+
+
+<div class="card menu-section">
+
+
+<h2>📋 Today's Menu</h2>
+
+
+<div class="tabs-navigation">
+
+
+<button class="tab-link active" onclick="switchTab('food',this)">
+🍽️ Food
+</button>
+
+
+<button class="tab-link" onclick="switchTab('drinks',this)">
+🥤 Drinks
+</button>
+
+
+</div>
+
+
+
+<div id="food-tab" class="tab-content active">
+
+<ul class="menu-list" id="foodMenu"></ul>
+
+</div>
+
+
+<div id="drinks-tab" class="tab-content">
+
+<ul class="menu-list" id="drinksMenu"></ul>
+
+</div>
+
+
+
+</div>
+
+
+
+
+
+
+<div class="card operations-section">
+
+
+<h2>🛒 Place Order</h2>
+
+
+<input type="text" id="foodInput"
+placeholder="Type item name or select from menu...">
+
+
+
+<div class="button-grid">
+
+
+<button class="btn btn-order" onclick="placeOrder()">
+
+➕ Add to Cart
+
+</button>
+
+
+
+<button class="btn btn-delete" onclick="clearBill()">
+
+🗑️ Clear Cart
+
+</button>
+
+
+
+</div>
+
+
+<hr>
+
+
+
+<h3>💳 Order Summary</h3>
+
+
+
+<div class="status-summary">
+
+
+<div class="status-box">
+
+<h3>Total Bill</h3>
+
+<p id="totalBill">
+Rs. {{ total_bill }}
+</p>
+
+
+</div>
+
+
+
+<div class="status-box">
+
+<h3>Pending</h3>
+
+<p id="pendingOrders">
+0
+</p>
+
+
+</div>
+
+
+</div>
+
+
+
+
+
+<h3>📦 Current Queue</h3>
+
+
+<ul class="inline-queue" id="orderQueue">
+
+<li>No orders yet</li>
+
+</ul>
+
+
+
+<hr>
+
+
+
+<h3>📊 Analytics</h3>
+
+
+
+<div class="status-summary">
+
+
+<div class="status-box">
+
+<h3>Revenue</h3>
+
+<p id="analytics-revenue">
+Rs.0
+</p>
+
+</div>
+
+
+
+<div class="status-box">
+
+<h3>Orders</h3>
+
+<p id="analytics-orders">
+0
+</p>
+
+
+</div>
+
+
+</div>
+
+
+
+</div>
+
+
+
+</div>
+
+
+</div>
+
+
+
+
+
+
+<script>
+
+
+let menuData = JSON.parse(`{{ menu_items | tojson | safe }}`);
+
+
+
+function loadMenu(){
+
+
+let food=document.getElementById("foodMenu");
+
+let drinks=document.getElementById("drinksMenu");
+
+
+food.innerHTML="";
+
+drinks.innerHTML="";
+
+
+
+(menuData.food || []).forEach(item=>{
+
+
+food.innerHTML += `
+
+<li onclick="selectItem('${item.name}',${item.price})">
+
+<span>${item.name}</span>
+
+<span>Rs.${item.price}</span>
+
+</li>
+
+`;
+
+
+
+});
+
+
+
+
+(menuData.drinks || []).forEach(item=>{
+
+
+drinks.innerHTML += `
+
+<li onclick="selectItem('${item.name}',${item.price})">
+
+<span>${item.name}</span>
+
+<span>Rs.${item.price}</span>
+
+</li>
+
+`;
+
+
+
+});
+
+
+}
+
+
+
+
+
+function selectItem(name,price){
+
+document.getElementById("foodInput").value=name;
+
+}
+
+
+
+
+
+function switchTab(tab,btn){
+
+
+document.querySelectorAll(".tab-content")
+.forEach(x=>x.classList.remove("active"));
+
+
+
+document.querySelectorAll(".tab-link")
+.forEach(x=>x.classList.remove("active"));
+
+
+
+document.getElementById(tab+"-tab")
+.classList.add("active");
+
+
+
+btn.classList.add("active");
+
+
+}
+
+
+
+
+
+async function placeOrder(){
+
+
+let item=document.getElementById("foodInput").value.trim();
+
+
+
+if(!item){
+
+alert("Select item");
+
+return;
+
+}
+
+
+
+let form=new FormData();
+
+form.append("item_name",item);
+
+
+
+let res=await fetch("/order",{
+
+method:"POST",
+
+body:form
+
+});
+
+
+
+let data=await res.json();
+
+
+
+alert(data.message);
+
+
+updateOrderStatus();
+
+
+}
+
+
+
+
+
+async function clearBill(){
+
+
+await fetch("/clear-bill",{
+
+method:"POST"
+
+});
+
+
+updateOrderStatus();
+
+
+}
+
+
+
+
+
+function updateOrderStatus(){
+
+
+fetch("/kitchen-heartbeat")
+
+.then(r=>r.json())
+
+.then(data=>{
+
+
+document.getElementById("totalBill")
+.innerHTML="Rs."+data.total_bill;
+
+
+
+document.getElementById("pendingOrders")
+.innerHTML=data.pending_count;
+
+
+
+let q=document.getElementById("orderQueue");
+
+
+q.innerHTML="";
+
+
+
+data.pending_list.forEach(o=>{
+
+
+q.innerHTML +=
+
+`<li>#${o.id} - ${o.item}</li>`;
+
+
+});
+
+
+
+document.getElementById("analytics-revenue")
+.innerHTML="Rs."+data.analytics.total_revenue;
+
+
+
+document.getElementById("analytics-orders")
+.innerHTML=data.analytics.total_orders_processed;
+
+
+
+});
+
+
+}
+
+
+
+
+
+function toggleTheme(){
+
+
+document.body.classList.toggle("light-mode");
+
+
+}
+
+
+
+loadMenu();
+
+updateOrderStatus();
+
+setInterval(updateOrderStatus,2000);
+
+
+
+</script>
+
+
+</body>
+</html>

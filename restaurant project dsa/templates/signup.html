@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POS Registration - Noir Gold Restaurant</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="auth-body">
+    <div class="auth-card">
+        <h2>📝 Register POS Account</h2>
+        
+        <form id="signupForm">
+            <input type="email" id="email" placeholder="Email Address" required autocomplete="email">
+            <input type="password" id="password" placeholder="Password (min 6 chars)" required minlength="6" autocomplete="new-password">
+            <input type="password" id="confirmPassword" placeholder="Confirm Password" required autocomplete="new-password">
+            
+            <select id="role" class="custom-select" required>
+                <option value="" disabled selected>Select Account Type</option>
+                <option value="customer">👥 Customer Access</option>
+                <option value="staff">👨‍🍳 Kitchen Staff</option>
+                <option value="owner">👤 Owner / Admin</option>
+            </select>
+            
+            <button type="submit" class="btn btn-complete">✅ Create Account</button>
+        </form>
+
+        <p>Already have access? <a href="/">Login Here</a></p>
+
+        <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--border-color); font-size: 12px; color: var(--text-secondary);">
+            <strong style="color: var(--gold);">📌 Account Types:</strong><br>
+            👥 <strong>Customer:</strong> Self-service ordering<br>
+            👨‍🍳 <strong>Staff:</strong> Kitchen prep & orders<br>
+            👤 <strong>Owner:</strong> Full control & analytics
+        </div>
+    </div>
+
+    <script>
+        const signupForm = document.getElementById('signupForm');
+
+        signupForm.onsubmit = async (e) => {
+            e.preventDefault();
+
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            const role = document.getElementById('role').value;
+
+            if (!email || !password || !confirmPassword || !role) {
+                showError("Please fill in all fields!");
+                return;
+            }
+
+            if (password.length < 6) {
+                showError("Password must be at least 6 characters!");
+                return;
+            }
+
+            if (password !== confirmPassword) {
+                showError("Passwords do not match!");
+                return;
+            }
+
+            if (!email.includes('@')) {
+                showError("Please enter a valid email address!");
+                return;
+            }
+
+            const submitBtn = signupForm.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerText;
+            submitBtn.disabled = true;
+            submitBtn.innerText = "🔄 Creating...";
+
+            try {
+                const formData = new FormData();
+                formData.append('email', email);
+                formData.append('password', password);
+                formData.append('role', role);
+
+                const response = await fetch('/register', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    showSuccess(data.message || "Account created!");
+                    signupForm.reset();
+                    setTimeout(() => {
+                        window.location.href = '/';
+                    }, 1500);
+                } else {
+                    showError(data.message || "Registration failed!");
+                }
+            } catch (error) {
+                showError("Network error: " + error.message);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerText = originalText;
+            }
+        };
+
+        function showError(message) {
+            const alert = document.createElement('div');
+            alert.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: var(--error);
+                color: white;
+                padding: 15px 20px;
+                border-radius: 6px;
+                font-weight: 600;
+                z-index: 1000;
+                animation: slideIn 0.3s ease;
+            `;
+            alert.innerText = "❌ " + message;
+            document.body.appendChild(alert);
+            setTimeout(() => alert.remove(), 4000);
+        }
+
+        function showSuccess(message) {
+            const alert = document.createElement('div');
+            alert.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: var(--success);
+                color: white;
+                padding: 15px 20px;
+                border-radius: 6px;
+                font-weight: 600;
+                z-index: 1000;
+                animation: slideIn 0.3s ease;
+            `;
+            alert.innerText = "✅ " + message;
+            document.body.appendChild(alert);
+        }
+    </script>
+</body>
+</html>

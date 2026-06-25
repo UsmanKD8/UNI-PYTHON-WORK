@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POS Login - Noir Gold Restaurant</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="auth-body">
+    <div class="auth-card">
+        <h2>⚜️ POS Terminal Login ⚜️</h2>
+        
+        <form id="loginForm">
+            <input type="email" id="email" placeholder="Terminal Email" required autocomplete="email">
+            <input type="password" id="password" placeholder="Access Password" required autocomplete="current-password">
+            <button type="submit" class="btn btn-order">🔓 Unlock Dashboard</button>
+        </form>
+
+        <p>Don't have access? <a href="/signup-page">Register Terminal</a></p>
+
+        <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--border-color); font-size: 12px; color: var(--text-secondary);">
+            <strong style="color: var(--gold);">📌 Test Credentials:</strong><br>
+            👤 Owner: owner@pos.com / admin123<br>
+            👥 Customer: customer@pos.com / user123<br>
+            👨‍🍳 Staff: staff@pos.com / staff123
+        </div>
+    </div>
+
+    <script>
+        const loginForm = document.getElementById('loginForm');
+        const emailInput = document.getElementById('email');
+        const passwordInput = document.getElementById('password');
+
+        loginForm.onsubmit = async (e) => {
+            e.preventDefault();
+
+            const email = emailInput.value.trim();
+            const password = passwordInput.value;
+
+            if (!email || !password) {
+                showError("Please fill in all fields!");
+                return;
+            }
+
+            const submitBtn = loginForm.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerText;
+            submitBtn.disabled = true;
+            submitBtn.innerText = "🔄 Logging in...";
+
+            try {
+                const formData = new FormData();
+                formData.append('email', email);
+                formData.append('password', password);
+
+                const response = await fetch('/auth', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    showSuccess(data.message || "Login successful!");
+                    setTimeout(() => {
+                        window.location.href = '/dashboard/' + data.role;
+                    }, 500);
+                } else {
+                    showError(data.message || "Login failed!");
+                }
+            } catch (error) {
+                showError("Network error: " + error.message);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerText = originalText;
+            }
+        };
+
+        function showError(message) {
+            removeAlert();
+            const alert = document.createElement('div');
+            alert.className = 'alert alert-error';
+            alert.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: var(--error);
+                color: white;
+                padding: 15px 20px;
+                border-radius: 6px;
+                font-weight: 600;
+                z-index: 1000;
+                animation: slideIn 0.3s ease;
+            `;
+            alert.innerText = "❌ " + message;
+            document.body.appendChild(alert);
+            setTimeout(removeAlert, 4000);
+        }
+
+        function showSuccess(message) {
+            removeAlert();
+            const alert = document.createElement('div');
+            alert.className = 'alert alert-success';
+            alert.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: var(--success);
+                color: white;
+                padding: 15px 20px;
+                border-radius: 6px;
+                font-weight: 600;
+                z-index: 1000;
+                animation: slideIn 0.3s ease;
+            `;
+            alert.innerText = "✅ " + message;
+            document.body.appendChild(alert);
+        }
+
+        function removeAlert() {
+            document.querySelectorAll('.alert').forEach(a => a.remove());
+        }
+    </script>
+</body>
+</html>

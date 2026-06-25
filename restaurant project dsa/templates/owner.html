@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Owner Dashboard - POS</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>
+/* ── TOP NAV TABS ── */
+.master-nav {
+    display: flex; align-items: center; gap: 0;
+    background: #0a0e13; border-bottom: 2px solid var(--gold);
+    padding: 0 28px;
+}
+.master-nav h1 { color: var(--gold); font-size: 20px; margin-right: 30px; white-space: nowrap; }
+.mnav-tab {
+    padding: 16px 24px; background: transparent; border: none;
+    color: var(--text-secondary); font-size: 13px; font-weight: 600;
+    cursor: pointer; border-bottom: 3px solid transparent;
+    transition: all 0.2s; white-space: nowrap;
+}
+.mnav-tab:hover { color: var(--gold); }
+.mnav-tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+.nav-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.tab-panel { display: none; height: calc(100vh - 55px); overflow-y: auto; }
+.tab-panel.active { display: flex; flex-direction: column; }
+
+/* ── OWNER PANEL ── */
+.owner-grid {
+    display: grid; grid-template-columns: 1fr 2fr;
+    gap: 20px; padding: 20px; flex: 1; overflow: hidden;
+}
+.day-selector { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; margin-bottom: 15px; }
+.day-btn {
+    padding: 10px; background: var(--dark-bg); border: 1px solid var(--border-color);
+    border-radius: 6px; color: var(--text-primary); cursor: pointer; font-weight: 600; transition: all 0.2s;
+}
+.day-btn.active { background: var(--gold); color: var(--darker-bg); border-color: var(--gold); }
+.day-btn:hover { border-color: var(--gold); }
+
+/* ── CUSTOMER VIEW ── */
+.cust-grid {
+    display: grid; grid-template-columns: 1fr 2fr;
+    gap: 20px; padding: 20px; flex: 1; overflow: hidden;
+}
+.menu-list { list-style: none; }
+.menu-list li {
+    display: flex; justify-content: space-between;
+    padding: 12px; background: var(--dark-bg);
+    margin-bottom: 8px; border-radius: 6px;
+    border-left: 3px solid var(--gold);
+    cursor: pointer; transition: all 0.2s;
+}
+.menu-list li:hover { background: var(--border-color); transform: translateX(4px); }
+.tabs-navigation { display: flex; gap: 10px; margin-bottom: 15px; border-bottom: 1px solid var(--border-color); }
+.tab-link {
+    padding: 10px 18px; background: transparent; border: none;
+    color: var(--text-secondary); cursor: pointer; font-size: 13px; font-weight: 600;
+    border-bottom: 2px solid transparent; transition: all 0.2s;
+}
+.tab-link.active { color: var(--gold); border-bottom-color: var(--gold); }
+.tab-content { display: none; overflow-y: auto; max-height: 340px; }
+.tab-content.active { display: block; }
+.status-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px; }
+.status-box { background: var(--dark-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 15px; text-align: center; }
+.status-box h3 { color: var(--text-secondary); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+.status-box p { color: var(--gold); font-size: 22px; font-weight: 700; }
+.inline-queue { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.inline-queue li { background: var(--border-color); padding: 6px 12px; border-radius: 4px; font-size: 11px; color: var(--text-secondary); border-left: 2px solid var(--success); }
+.button-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+
+/* ── KITCHEN VIEW ── */
+.kitchen-stats { display: flex; gap: 14px; padding: 16px 28px 0; }
+.stat-chip { background: #0f1419; border: 1px solid var(--border-color); border-radius: 8px; padding: 8px 18px; text-align: center; min-width: 90px; }
+.stat-chip .lbl { font-size: 10px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; }
+.stat-chip .val { font-size: 22px; font-weight: 700; color: var(--gold); }
+.stat-chip.orn .val { color: var(--warning); }
+.stat-chip.grn .val { color: var(--success); }
+.section-title { font-size: 13px; font-weight: 700; color: var(--warning); text-transform: uppercase; letter-spacing: 1.5px; padding: 10px 28px 6px; border-bottom: 1px solid #2d3748; }
+.section-title.grn { color: var(--success); }
+.pending-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; padding: 16px 28px; }
+.k-card { background: #0f1419; border: 2px solid #2d3748; border-radius: 12px; padding: 16px; transition: border-color 0.3s; animation: cardIn 0.4s ease; }
+.k-card.preparing { border-color: var(--warning); }
+.k-card.ready { border-color: var(--success); }
+@keyframes cardIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+.card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+.order-num { color: var(--gold); font-size: 14px; font-weight: 700; }
+.order-timer { color: var(--warning); font-size: 12px; }
+.order-name { font-size: 18px; font-weight: 700; color: var(--text-primary); margin-bottom: 12px; }
+.food-row { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.food-emoji { font-size: 46px; }
+.status-lbl { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.status-lbl.cooking { color: var(--warning); }
+.status-lbl.grilling { color: #e05c2a; }
+.food-msg { color: var(--text-secondary); font-size: 11px; line-height: 1.4; }
+.pdots { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.pdot { width: 26px; height: 26px; border-radius: 50%; background: #2d3748; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+.pdot.a { background: var(--gold); }
+.pdot-line { flex: 1; height: 2px; background: #2d3748; border-radius: 2px; }
+.pdot-line.a { background: var(--gold); }
+.prog-wrap { display: flex; align-items: center; gap: 10px; }
+.prog-bg { flex: 1; height: 10px; background: #2d3748; border-radius: 10px; overflow: hidden; }
+.prog-fill { height: 100%; border-radius: 10px; transition: width 1s linear; background: linear-gradient(90deg,#e67e00,var(--gold)); position: relative; overflow: hidden; }
+.prog-fill::after { content:''; position:absolute; top:0; left:-60px; width:50px; height:100%; background:linear-gradient(90deg,transparent,rgba(255,255,255,0.3),transparent); animation:shimmer 1.5s infinite; }
+@keyframes shimmer { to { left:110%; } }
+.prog-pct { color: var(--gold); font-size: 13px; font-weight: 700; min-width: 34px; text-align: right; }
+.done-btn { width:100%; margin-top:10px; padding:10px; background:var(--success); color:white; border:none; border-radius:6px; font-weight:700; cursor:pointer; font-size:13px; transition:all 0.2s; }
+.done-btn:hover { background:#38a169; }
+.completed-row { display:flex; gap:12px; padding:10px 28px 16px; overflow-x:auto; }
+.comp-card { background:#0d1a12; border:1px solid #1e4d2b; border-radius:10px; padding:12px 16px; min-width:150px; display:flex; flex-direction:column; gap:3px; animation:cardIn 0.3s ease; }
+.comp-num { color:var(--success); font-size:12px; font-weight:700; }
+.comp-name { color:var(--text-primary); font-size:13px; font-weight:600; }
+.comp-icon { font-size:26px; margin:3px 0; }
+.comp-time { color:var(--text-secondary); font-size:11px; }
+.comp-served { color:var(--success); font-size:12px; font-weight:600; }
+.empty-kitch { grid-column:1/-1; text-align:center; padding:30px; color:var(--text-secondary); }
+</style>
+</head>
+<body style="overflow:hidden;height:100vh;display:flex;flex-direction:column;background:var(--darker-bg);">
+
+<!-- MASTER NAV -->
+<div class="master-nav">
+    <h1>⚜️ POS System</h1>
+    <button class="mnav-tab active" onclick="switchPanel('owner',this)">👤 Owner Panel</button>
+    <button class="mnav-tab" onclick="switchPanel('customer',this)">🛒 Customer View</button>
+    <button class="mnav-tab" onclick="switchPanel('kitchen',this)">🍳 Kitchen View</button>
+    <div class="nav-right">
+        <span style="font-size:12px;color:var(--text-secondary);">{{ current_day }}</span>
+        <span class="user-info"><strong>{{ user_name }}</strong></span>
+        <button class="theme-toggle" onclick="toggleTheme()">🌙</button>
+        <a href="/logout" class="logout-btn">🚪 Logout</a>
+    </div>
+</div>
+
+<!-- ═══════════ TAB 1: OWNER PANEL ═══════════ -->
+<div class="tab-panel active" id="panel-owner">
+<div class="owner-grid">
+
+    <!-- LEFT: Scheduler -->
+    <div class="card" style="overflow-y:auto;">
+        <h3>📅 Weekly Menu Scheduler</h3>
+        <div class="day-selector" id="daySelector"></div>
+        <hr>
+        <div id="scheduleItems"><p style="color:var(--text-secondary);font-size:12px;">Select a day to assign items</p></div>
+        <button class="btn btn-complete" style="margin-top:15px;width:100%;" onclick="saveSchedule()">✅ Save Schedule</button>
+        <hr>
+        <h3>🗑️ Remove Menu Item</h3>
+        <input type="text" id="deleteInput" placeholder="Item name to remove..." style="width:100%;padding:10px;background:var(--dark-bg);border:1px solid var(--border-color);border-radius:6px;color:var(--text-primary);margin-bottom:10px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <button class="btn btn-delete" onclick="deleteItem()">🗑️ Remove</button>
+            <button class="btn btn-undo" onclick="undoDelete()">↩️ Undo</button>
+        </div>
+    </div>
+
+    <!-- RIGHT: Analytics + Orders -->
+    <div>
+        <div class="card" style="margin-bottom:20px;">
+            <h3>📊 Analytics</h3>
+            <div class="status-summary">
+                <div class="status-box"><h3>Revenue</h3><p id="ownerRevenue">Rs. 0</p></div>
+                <div class="status-box"><h3>Orders Done</h3><p id="ownerOrders">0</p></div>
+            </div>
+            <hr>
+            <h4 style="color:var(--gold);margin-bottom:8px;">🔥 Popular Items</h4>
+            <ul class="inline-queue" id="popularItems"></ul>
+        </div>
+        <div class="card">
+            <h3>🍳 Live Order Queue (Max 3)</h3>
+            <div id="ownerActiveOrders"><p style="color:var(--text-secondary);">No active orders</p></div>
+        </div>
+    </div>
+
+</div>
+</div>
+
+<!-- ═══════════ TAB 2: CUSTOMER VIEW ═══════════ -->
+<div class="tab-panel" id="panel-customer">
+<div class="cust-grid">
+
+    <!-- Menu -->
+    <div class="card" style="overflow-y:auto;">
+        <h2>📋 Today's Menu</h2>
+        <div class="tabs-navigation">
+            <button class="tab-link active" onclick="switchMenuTab('food',this)">🍽️ Food</button>
+            <button class="tab-link" onclick="switchMenuTab('drinks',this)">🥤 Drinks</button>
+        </div>
+        <div id="food-tab" class="tab-content active"><ul class="menu-list" id="custFoodMenu"></ul></div>
+        <div id="drinks-tab" class="tab-content"><ul class="menu-list" id="custDrinksMenu"></ul></div>
+    </div>
+
+    <!-- Order Panel -->
+    <div class="card" style="overflow-y:auto;">
+        <h2>🛒 Place Order</h2>
+        <input type="text" id="custFoodInput" placeholder="Type item name or select from menu..." style="width:100%;padding:12px;background:var(--dark-bg);border:1px solid var(--border-color);border-radius:6px;color:var(--text-primary);margin-bottom:15px;">
+        <div class="button-grid">
+            <button class="btn btn-order" onclick="custPlaceOrder()">➕ Add to Cart</button>
+            <button class="btn btn-delete" onclick="custClearBill()">🗑️ Clear Cart</button>
+        </div>
+        <hr>
+        <h3>💳 Order Summary</h3>
+        <div class="status-summary">
+            <div class="status-box"><h3>Total Bill</h3><p id="custTotalBill">Rs. {{ total_bill }}</p></div>
+            <div class="status-box"><h3>Pending</h3><p id="custPending">0</p></div>
+        </div>
+        <h3 style="margin-top:15px;">📦 Current Queue</h3>
+        <ul class="inline-queue" id="custQueue"><li>No orders yet</li></ul>
+        <hr>
+        <h3>📊 Analytics</h3>
+        <div class="status-summary">
+            <div class="status-box"><h3>Revenue</h3><p id="custRevenue">Rs.0</p></div>
+            <div class="status-box"><h3>Orders</h3><p id="custOrdersDone">0</p></div>
+        </div>
+    </div>
+
+</div>
+</div>
+
+<!-- ═══════════ TAB 3: KITCHEN VIEW ═══════════ -->
+<div class="tab-panel" id="panel-kitchen">
+    <div class="kitchen-stats">
+        <div class="stat-chip"><div class="lbl">Total Orders</div><div class="val" id="kStatTotal">0</div></div>
+        <div class="stat-chip orn"><div class="lbl">Pending</div><div class="val" id="kStatPending">0</div></div>
+        <div class="stat-chip grn"><div class="lbl">Completed</div><div class="val" id="kStatDone">0</div></div>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:10px;padding-right:28px;">
+            <div style="text-align:right;">
+                <div style="font-size:18px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums;" id="kClock">--:--:-- --</div>
+                <div style="font-size:11px;color:var(--text-secondary);" id="kDate">---</div>
+            </div>
+        </div>
+    </div>
+    <div class="section-title">🍳 PENDING ORDERS <span style="color:var(--text-secondary);font-size:11px;font-weight:400;margin-left:8px;">(Being Prepared)</span></div>
+    <div class="pending-grid" id="kPendingGrid"><div class="empty-kitch">⏳ Waiting for orders...</div></div>
+    <div class="section-title grn">✅ COMPLETED ORDERS</div>
+    <div class="completed-row" id="kCompletedRow"><div style="color:var(--text-secondary);font-size:13px;padding:8px 0;">No completed orders yet</div></div>
+    <div style="padding:10px 28px;background:#0a0e13;border-top:1px solid var(--border-color);margin-top:auto;font-size:12px;color:var(--text-secondary);font-style:italic;">
+        🔔 Orders auto-update every 2 seconds &nbsp;|&nbsp; ❤️ Good food takes time, but it's always worth the wait!
+    </div>
+</div>
+
+<script>
+// ── Menu Data (from Jinja) ──
+const menuData = JSON.parse(`{{ menu_items | tojson | safe }}`);
+const allMenuItems = JSON.parse(`{{ all_menu_items | tojson | safe }}`);
+
+// ── Panel Switch ──
+function switchPanel(name, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.mnav-tab').forEach(b => b.classList.remove('active'));
+    document.getElementById('panel-' + name).classList.add('active');
+    btn.classList.add('active');
+}
+
+// ══════════════ OWNER FUNCTIONS ══════════════
+
+let selectedDay = null;
+const days = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+
+function initDaySelector() {
+    const sel = document.getElementById('daySelector');
+    days.forEach(day => {
+        const btn = document.createElement('button');
+        btn.className = 'day-btn';
+        btn.textContent = day.slice(0,3);
+        btn.onclick = () => selectDay(day, btn);
+        sel.appendChild(btn);
+    });
+}
+
+function selectDay(day, button) {
+    selectedDay = day;
+    document.querySelectorAll('.day-btn').forEach(b => b.classList.remove('active'));
+    button.classList.add('active');
+    loadDaySchedule(day);
+}
+
+async function loadDaySchedule(day) {
+    const res = await fetch('/get-schedule');
+    const data = await res.json();
+    const schedule = data.schedule[day] || [];
+    const div = document.getElementById('scheduleItems');
+    div.innerHTML = `<h4 style="color:var(--gold);margin-bottom:10px;">Assign Items for ${day}</h4>`;
+    const list = document.createElement('div');
+    list.style.cssText = 'max-height:250px;overflow-y:auto;border:1px solid var(--border-color);border-radius:6px;padding:10px;';
+    allMenuItems.forEach(item => {
+        const label = document.createElement('label');
+        label.style.cssText = 'display:flex;align-items:center;padding:7px;cursor:pointer;';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox'; cb.value = item.name; cb.checked = schedule.includes(item.name);
+        cb.style.marginRight = '10px';
+        const span = document.createElement('span');
+        span.style.color = 'var(--text-primary)';
+        span.textContent = item.name + ' (' + item.category + ')';
+        label.appendChild(cb); label.appendChild(span); list.appendChild(label);
+    });
+    div.appendChild(list);
+}
+
+async function saveSchedule() {
+    if (!selectedDay) { alert('Select a day first!'); return; }
+    const checked = document.querySelectorAll('#scheduleItems input[type="checkbox"]:checked');
+    const items = Array.from(checked).map(x => x.value);
+    const fd = new FormData();
+    fd.append('day', selectedDay);
+    items.forEach(i => fd.append('items[]', i));
+    const res = await fetch('/schedule-menu', { method: 'POST', body: fd });
+    const data = await res.json();
+    alert(data.message);
+}
+
+async function deleteItem() {
+    const name = document.getElementById('deleteInput').value.trim();
+    if (!name) { alert('Enter item name!'); return; }
+    const fd = new FormData(); fd.append('item_name', name);
+    const res = await fetch('/delete', { method: 'POST', body: fd });
+    const data = await res.json();
+    alert(data.message);
+    document.getElementById('deleteInput').value = '';
+}
+
+async function undoDelete() {
+    const res = await fetch('/undo', { method: 'POST' });
+    const data = await res.json();
+    alert(data.message);
+}
+
+// ══════════════ CUSTOMER FUNCTIONS ══════════════
+
+function loadCustMenu() {
+    const food = document.getElementById('custFoodMenu');
+    const drinks = document.getElementById('custDrinksMenu');
+    food.innerHTML = ''; drinks.innerHTML = '';
+    (menuData.food || []).forEach(item => {
+        food.innerHTML += `<li onclick="selectCustItem('${item.name}')"><span>${item.name}</span><span>Rs.${item.price}</span></li>`;
+    });
+    (menuData.drinks || []).forEach(item => {
+        drinks.innerHTML += `<li onclick="selectCustItem('${item.name}')"><span>${item.name}</span><span>Rs.${item.price}</span></li>`;
+    });
+}
+
+function selectCustItem(name) { document.getElementById('custFoodInput').value = name; }
+
+function switchMenuTab(tab, btn) {
+    document.querySelectorAll('.tab-content').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.tab-link').forEach(x => x.classList.remove('active'));
+    document.getElementById(tab + '-tab').classList.add('active');
+    btn.classList.add('active');
+}
+
+async function custPlaceOrder() {
+    const item = document.getElementById('custFoodInput').value.trim();
+    if (!item) { alert('Select an item!'); return; }
+    const fd = new FormData(); fd.append('item_name', item);
+    const res = await fetch('/order', { method: 'POST', body: fd });
+    const data = await res.json();
+    alert(data.message);
+    heartbeat();
+}
+
+async function custClearBill() {
+    await fetch('/clear-bill', { method: 'POST' });
+    heartbeat();
+}
+
+// ══════════════ KITCHEN FUNCTIONS ══════════════
+
+const kActive = new Set();
+let kCompleted = [];
+let kTotal = 0;
+
+const EMOJIS = {
+    pizza:'🍕',burger:'🍔',pasta:'🍝',rice:'🍚',chicken:'🍗',
+    soup:'🥣',salad:'🥗',sandwich:'🥪',steak:'🥩',fish:'🐟',
+    prawn:'🦐',fries:'🍟',cake:'🎂',waffle:'🧇',coffee:'☕',
+    water:'💧',cola:'🥤',shake:'🥤',biryani:'🍲',wrap:'🌯',
+    roll:'🌮',noodle:'🍜',curry:'🍛'
+};
+function getEmoji(name) {
+    const n = name.toLowerCase();
+    for (const [k,v] of Object.entries(EMOJIS)) { if (n.includes(k)) return v; }
+    return '🍽️';
+}
+function fmtTimer(s) { return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
+function kDots(pct) {
+    const steps=['👨‍🍳','🍲','🫕','🍽️'], at=[0,33,66,90];
+    return steps.map((s,i)=>(i>0?`<div class="pdot-line ${pct>=at[i]?'a':''}"></div>`:'') +
+        `<div class="pdot ${pct>=at[i]?'a':''}">${s}</div>`).join('');
+}
+function kStatusInfo(elapsed) {
+    const pct = Math.min(100, Math.round(elapsed/30*100));
+    if (pct < 35) return { lbl:'Cooking', cls:'cooking', msg:'Our chef is preparing your delicious order...', cardCls:'' };
+    if (pct < 70) return { lbl:'Cooking', cls:'cooking', msg:'Almost there... just a few more minutes!', cardCls:'preparing' };
+    return { lbl:'Grilling', cls:'grilling', msg:'Grilling to perfection... please wait!', cardCls:'ready' };
+}
+
+function renderKitchen(orders) {
+    const g = document.getElementById('kPendingGrid');
+    if (!orders.length) { g.innerHTML='<div class="empty-kitch">✅ All orders completed!</div>'; return; }
+    g.innerHTML = orders.slice(0,3).map(o => {
+        const elapsed = Math.floor((Date.now() - o.timestamp*1000)/1000);
+        const remaining = Math.max(0, 30-elapsed);
+        const pct = Math.min(100, Math.round(elapsed/30*100));
+        const si = kStatusInfo(elapsed);
+        return `<div class="k-card ${si.cardCls}">
+            <div class="card-top">
+                <span class="order-num">#${o.id}</span>
+                <span class="order-timer">⏱ ${fmtTimer(remaining)}</span>
+            </div>
+            <div class="order-name">${o.item}</div>
+            <div class="food-row">
+                <span class="food-emoji">${getEmoji(o.item)}</span>
+                <div>
+                    <div class="status-lbl ${si.cls}">Status: ${si.lbl}</div>
+                    <div class="food-msg">${si.msg}</div>
+                </div>
+            </div>
+            <div class="pdots">${kDots(pct)}</div>
+            <div class="prog-wrap">
+                <div class="prog-bg"><div class="prog-fill" style="width:${pct}%"></div></div>
+                <span class="prog-pct">${pct}%</span>
+            </div>
+            <button class="done-btn" onclick="kMarkDone(${o.id},'${o.item.replace(/'/g,"\\'")}')">✅ Mark Done</button>
+        </div>`;
+    }).join('');
+}
+
+function renderKCompleted() {
+    const g = document.getElementById('kCompletedRow');
+    if (!kCompleted.length) { g.innerHTML='<div style="color:var(--text-secondary);font-size:13px;padding:8px 0;">No completed orders yet</div>'; return; }
+    g.innerHTML = [...kCompleted].reverse().slice(0,8).map(c=>`
+        <div class="comp-card">
+            <span class="comp-num">#${c.id}</span>
+            <span class="comp-name">${c.item}</span>
+            <div class="comp-icon">${getEmoji(c.item)}</div>
+            <span class="comp-time">${c.time}</span>
+            <span class="comp-served">✅ Served</span>
+        </div>`).join('');
+}
+
+function kMarkDone(id, item) {
+    kCompleted.push({ id, item, time: new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}) });
+    kActive.delete(id);
+    renderKCompleted();
+    const fd = new FormData(); fd.append('order_id',id); fd.append('status','completed');
+    fetch('/update-order-status',{method:'POST',body:fd});
+}
+
+function kTickClock() {
+    const n = new Date();
+    document.getElementById('kClock').textContent = n.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    document.getElementById('kDate').textContent = n.toLocaleDateString('en-US',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+}
+setInterval(kTickClock, 1000); kTickClock();
+
+// ══════════════ SHARED HEARTBEAT ══════════════
+
+function heartbeat() {
+    fetch('/kitchen-heartbeat').then(r=>r.json()).then(data => {
+        const pending = data.pending_list.slice(0,3);
+        const pids = new Set(pending.map(o=>o.id));
+
+        // Update kitchen tab active set
+        pending.forEach(o => { if (!kActive.has(o.id)) { kActive.add(o.id); kTotal++; } });
+        [...kActive].forEach(id => { if (!pids.has(id)) kActive.delete(id); });
+
+        renderKitchen(pending);
+        renderKCompleted();
+
+        // Kitchen stats
+        document.getElementById('kStatPending').textContent = kActive.size;
+        document.getElementById('kStatDone').textContent = kCompleted.length;
+        document.getElementById('kStatTotal').textContent = kTotal;
+
+        // Customer tab
+        document.getElementById('custTotalBill').textContent = 'Rs. ' + data.total_bill;
+        document.getElementById('custPending').textContent = data.pending_count;
+        document.getElementById('custRevenue').textContent = 'Rs.' + data.analytics.total_revenue;
+        document.getElementById('custOrdersDone').textContent = data.analytics.total_orders_processed;
+        const q = document.getElementById('custQueue');
+        q.innerHTML = data.pending_list.length ? data.pending_list.map(o=>`<li>#${o.id} - ${o.item}</li>`).join('') : '<li>No orders yet</li>';
+
+        // Owner tab
+        document.getElementById('ownerRevenue').textContent = 'Rs. ' + data.analytics.total_revenue;
+        document.getElementById('ownerOrders').textContent = data.analytics.total_orders_processed;
+        const pop = data.analytics.popular_items;
+        document.getElementById('popularItems').innerHTML = Object.entries(pop).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v])=>`<li>${k} (${v}x)</li>`).join('') || '<li>No data yet</li>';
+        const ao = document.getElementById('ownerActiveOrders');
+        ao.innerHTML = pending.length ? pending.map(o=>`<div style="padding:10px;background:var(--dark-bg);border-radius:6px;margin-bottom:8px;border-left:3px solid var(--gold);"><strong>#${o.id}</strong> - ${o.item}</div>`).join('') : '<p style="color:var(--text-secondary)">No active orders</p>';
+    });
+}
+
+// ══════════════ THEME ══════════════
+
+function toggleTheme() {
+    document.body.classList.toggle('light-mode');
+    const fd = new FormData(); fd.append('theme', document.body.classList.contains('light-mode')?'light':'dark');
+    fetch('/set-theme',{method:'POST',body:fd});
+}
+fetch('/get-theme').then(r=>r.json()).then(d=>{ if(d.theme==='light') document.body.classList.add('light-mode'); });
+
+// ══════════════ INIT ══════════════
+initDaySelector();
+loadCustMenu();
+heartbeat();
+setInterval(heartbeat, 2000);
+</script>
+</body>
+</html>
